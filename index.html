@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>영어 단어 피하기 게임 🐻</title>
+<style>
+  body {
+    margin: 0;
+    background: linear-gradient(#9bd1f9, #4a90e2);
+    overflow: hidden;
+    font-family: 'Press Start 2P', monospace;
+    color: #fff;
+    text-align: center;
+    user-select: none;
+  }
+
+  #game {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* 🐻 캐릭터 (귀여운 동물 스타일) */
+  #player {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 50px;
+    height: 50px;
+    background: radial-gradient(circle at 40% 40%, #ffcccb, #ff9999);
+    border: 2px solid #d36;
+    border-radius: 50%;
+    box-shadow: 0 0 6px #fff8;
+  }
+
+  /* 캐릭터 귀 */
+  #player::before, #player::after {
+    content: "";
+    position: absolute;
+    top: -8px;
+    width: 18px;
+    height: 18px;
+    background: #ffb6b6;
+    border: 2px solid #d36;
+    border-radius: 50%;
+  }
+  #player::before {
+    left: 4px;
+  }
+  #player::after {
+    right: 4px;
+  }
+
+  /* 🟢🔴 떨어지는 단어 */
+  .word {
+    position: absolute;
+    font-size: 22px;
+    font-weight: bold;
+    color: #fff;
+    text-shadow: 0 0 5px #000;
+  }
+
+  /* 점수판 / 타이머 */
+  #scoreBoard, #timer {
+    position: absolute;
+    top: 10px;
+    font-size: 22px;
+    text-shadow: 0 0 5px #000;
+  }
+
+  #scoreBoard { left: 15px; }
+  #timer { right: 15px; }
+
+  /* 시작 & 종료 화면 */
+  #startScreen, #gameOver {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,30,0.85);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+
+  #startBtn, #restartBtn {
+    margin-top: 20px;
+    padding: 10px 18px;
+    background: #fff3b0;
+    color: #333;
+    border: none;
+    font-family: inherit;
+    cursor: pointer;
+    border-radius: 8px;
+  }
+
+  #gameOver {
+    display: none;
+    font-size: 20px;
+  }
+</style>
+</head>
+<body>
+  <div id="game">
+    <div id="scoreBoard">점수: 0</div>
+    <div id="timer">남은 시간: 30초</div>
+
+    <div id="player"></div>
+
+    <div id="startScreen">
+      <h1>🐻 영어 단어 피하기 게임 🐻</h1>
+      <button id="startBtn">게임 시작</button>
+    </div>
+
+    <div id="gameOver">
+      <h2>게임 종료!</h2>
+      <p id="finalScore"></p>
+      <button id="restartBtn">다시하기</button>
+    </div>
+  </div>
+
+<script>
+const game = document.getElementById('game');
+const player = document.getElementById('player');
+const scoreBoard = document.getElementById('scoreBoard');
+const timerDisplay = document.getElementById('timer');
+const startScreen = document.getElementById('startScreen');
+const gameOver = document.getElementById('gameOver');
+const finalScore = document.getElementById('finalScore');
+const startBtn = document.getElementById('startBtn');
+const restartBtn = document.getElementById('restartBtn');
+
+let score = 0;
+let timeLeft = 30;
+let gameInterval, wordInterval, moveInterval;
+let gameActive = false;
+let playerX = window.innerWidth / 2 - 25;
+let keys = {};
+
+const verbs = ["run", "jump", "fly", "read", "write", "sing", "smile", "dance", "catch", "draw"];
+const nouns = ["dog", "cat", "car", "apple", "book", "tree", "house", "ball", "fish", "chair"];
+
+/* 단어 생성 */
+function createWord() {
+  const word = document.createElement('div');
+  word.classList.add('word');
+
+  const isVerb = Math.random() < 0.5;
+  const text = isVerb ? verbs[Math.floor(Math.random() * verbs.length)] : nouns[Math.floor(Math.random() * nouns.length)];
+  word.textContent = text;
+  word.dataset.type = isVerb ? "verb" : "noun";
+  word.style.color = isVerb ? "#00ff90" : "#ff6666"; // 동사 초록, 명사 빨강
+  word.style.left = Math.random() * (window.innerWidth - 80) + 'px';
+  word.style.top = '-30px';
+  game.appendChild(word);
+
+  let speed = Math.random() * 1.2 + 1.8; // 살짝 빠르게
+
+  let fall = setInterval(() => {
+    if (!gameActive) {
+      clearInterval(fall);
+      word.remove();
+      return;
+    }
+
+    const top = parseFloat(word.style.top);
+    word.style.top = top + speed + 'px';
+
+    if (checkCollision(word)) {
+      handleCollision(word);
+      clearInterval(fall);
+      word.remove();
+    }
+
+    if (top > window.innerHeight) {
+      clearInterval(fall);
+      word.remove();
+    }
+  }, 20);
+}
+
+/* 충돌 감지 */
+function checkCollision(word) {
+  const wordRect = word.getBoundingClientRect();
+  const playerRect = player.getBoundingClientRect();
+
+  return !(
+    wordRect.bottom < playerRect.top ||
+    wordRect.top > playerRect.bottom ||
+    wordRect.right < playerRect.left ||
+    wordRect.left > playerRect.right
+  );
+}
+
+/* 충돌 처리 */
+function handleCollision(word) {
+  if (word.dataset.type === "verb") {
+    score++;
+  } else {
+    score--;
+  }
+  scoreBoard.textContent = `점수: ${score}`;
+}
+
+/* 캐릭터 이동 */
+function movePlayer() {
+  const speed = 8; // 이동 속도 ↑
+  if (keys['ArrowLeft']) playerX -= speed;
+  if (keys['ArrowRight']) playerX += speed;
+
+  if (playerX < 0) playerX = 0;
+  if (playerX > window.innerWidth - 50) playerX = window.innerWidth - 50;
+
+  player.style.left = playerX + 'px';
+}
+
+/* 게임 시작 */
+function startGame() {
+  startScreen.style.display = 'none';
+  gameOver.style.display = 'none';
+  score = 0;
+  timeLeft = 30;
+  gameActive = true;
+  scoreBoard.textContent = `점수: ${score}`;
+  timerDisplay.textContent = `남은 시간: ${timeLeft}초`;
+
+  playerX = window.innerWidth / 2 - 25;
+  player.style.left = playerX + 'px';
+
+  wordInterval = setInterval(createWord, 800);
+  moveInterval = setInterval(movePlayer, 20);
+
+  gameInterval = setInterval(() => {
+    timeLeft--;
+    timerDisplay.textContent = `남은 시간: ${timeLeft}초`;
+    if (timeLeft <= 0) endGame();
+  }, 1000);
+}
+
+/* 게임 종료 */
+function endGame() {
+  gameActive = false;
+  clearInterval(gameInterval);
+  clearInterval(wordInterval);
+  clearInterval(moveInterval);
+  document.querySelectorAll('.word').forEach(w => w.remove());
+  gameOver.style.display = 'flex';
+  finalScore.textContent = `최종 점수: ${score}`;
+}
+
+/* 키 입력 */
+window.addEventListener('keydown', e => keys[e.key] = true);
+window.addEventListener('keyup', e => keys[e.key] = false);
+
+startBtn.addEventListener('click', startGame);
+restartBtn.addEventListener('click', startGame);
+</script>
+</body>
+</html>
